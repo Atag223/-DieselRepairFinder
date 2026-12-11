@@ -4,8 +4,10 @@ import { prisma } from "@/lib/prisma";
 
 /**
  * Internal public-identity map export for HydroVacFinder.
- * Keep all contacts, street addresses, unrounded coordinates, notes,
- * billing/claim data and Google Places IDs private. All coordinates sent
+ * Include public business-facing Google Places phone/address data only.
+ * Manual/imported account contact details, emails, names, notes, billing,
+ * claim data, exact coordinates and Google Places IDs remain private.
+ * All coordinates sent
  * externally are deliberately rounded to ~0.1 degree (approx. city scale).
  *
  * The requesting HydroVacFinder server holds the existing shared secret.
@@ -22,7 +24,7 @@ export async function GET(req: NextRequest) {
   }
   const rows=await prisma.serviceProvider.findMany({
     where:{active:true,deletedAt:null,suspendedAt:null},
-    select:{id:true,businessName:true,city:true,state:true,providerCategory:true,latitude:true,longitude:true},
+    select:{id:true,businessName:true,city:true,state:true,providerCategory:true,latitude:true,longitude:true,source:true,phone:true,formattedAddress:true,website:true},
     orderBy:{id:"asc"},
     take:10000,
   });
@@ -36,6 +38,13 @@ export async function GET(req: NextRequest) {
     return [{
       id:p.id,name:name.slice(0,160),city:city.slice(0,100),state,
       category:p.providerCategory,
+      // Public business directory contact fields, never private account data.
+      phone:p.source==="GOOGLE_PLACES"&&p.phone && /^[+0-9 ()-]{7,28}$/.test(p.phone)
+        ?p.phone.slice(0,30):null,
+      address:p.source==="GOOGLE_PLACES"&&p.formattedAddress
+        ?p.formattedAddress.slice(0,250):null,
+      website:p.source==="GOOGLE_PLACES"&&p.website&&p.website.startsWith("https://")
+        ?p.website.slice(0,350):null,
       latitude:valid?Math.round(p.latitude!*10)/10:null,
       longitude:valid?Math.round(p.longitude!*10)/10:null,
     }];
