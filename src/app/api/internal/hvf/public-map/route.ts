@@ -39,11 +39,11 @@ export async function GET(req: NextRequest) {
       id:p.id,name:name.slice(0,160),city:city.slice(0,100),state,
       category:p.providerCategory,
       // Public business directory contact fields, never private account data.
-      phone:p.source==="GOOGLE_PLACES"&&p.phone && /^\\+?[0-9 ()-]{7,28}$/.test(p.phone)
+      phone:p.source==="GOOGLE_PLACES"&&p.phone && /^[+0-9 ()-]{7,28}$/.test(p.phone)
         ?p.phone.slice(0,30):null,
       address:p.source==="GOOGLE_PLACES"&&p.formattedAddress
         ?p.formattedAddress.slice(0,250):null,
-      website:p.source==="GOOGLE_PLACES"&&p.website&&/^https?:\\/\\//i.test(p.website)
+      website:p.source==="GOOGLE_PLACES"&&p.website&&p.website.startsWith("https://")
         ?p.website.slice(0,350):null,
       latitude:valid?Math.round(p.latitude!*10)/10:null,
       longitude:valid?Math.round(p.longitude!*10)/10:null,
