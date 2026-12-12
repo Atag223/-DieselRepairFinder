@@ -4,9 +4,11 @@ import { prisma } from "@/lib/prisma";
 
 /**
  * Internal public-identity map export for HydroVacFinder.
- * Keep all contacts, street addresses, unrounded coordinates, notes,
- * billing/claim data and Google Places IDs private. All coordinates sent
- * externally are deliberately rounded to ~0.1 degree (approx. city scale).
+ * Expose ONLY publicly sourced business phone/address fields from Google
+ * Places imports for directory display, clearly labeled unverified.
+ * Never export contact names, emails, manually submitted contacts, notes,
+ * billing/claim data, Google Places IDs or unrounded coordinates.
+ * Map coordinates stay rounded to ~0.1 degree (approximate city scale).
  *
  * The requesting HydroVacFinder server holds the existing shared secret.
  */
@@ -22,7 +24,8 @@ export async function GET(req: NextRequest) {
   }
   const rows=await prisma.serviceProvider.findMany({
     where:{active:true,deletedAt:null,suspendedAt:null},
-    select:{id:true,businessName:true,city:true,state:true,providerCategory:true,latitude:true,longitude:true},
+    select:{id:true,businessName:true,city:true,state:true,providerCategory:true,latitude:true,longitude:true,
+      source:true,phone:true,formattedAddress:true},
     orderBy:{id:"asc"},
     take:10000,
   });
@@ -38,6 +41,10 @@ export async function GET(req: NextRequest) {
       category:p.providerCategory,
       latitude:valid?Math.round(p.latitude!*10)/10:null,
       longitude:valid?Math.round(p.longitude!*10)/10:null,
+      // These are publicly sourced Google Places business contacts, not
+      // private lead/claim details. Do not expose manually entered contacts.
+      publicPhone:p.source==="GOOGLE_PLACES" ? p.phone?.trim().slice(0,60)||null : null,
+      publicAddress:p.source==="GOOGLE_PLACES" ? p.formattedAddress?.trim().slice(0,250)||null : null,
     }];
   });
   return NextResponse.json({providers,count:providers.length,approximate:true}, {
